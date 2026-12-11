@@ -46,6 +46,10 @@ sys_sbrk(void)
   argint(0, &n);
   argint(1, &t);
   addr = myproc()->sz;
+  // Prevent process memory from growing beyond 1 MiB
+  if (n > 0 && addr + (uint64)n > 1048576) {
+    return -1;
+  }
 
   if (t == SBRK_EAGER || n < 0) {
     if (growproc(n) < 0) {

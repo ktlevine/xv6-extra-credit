@@ -149,6 +149,7 @@ UPROGS=\
 	$U/_zombie\
 	$U/_logstress\
 	$U/_forphan\
+	$U/_memlimit\
 	$U/_dorphan\
 	$U/_sync\
 
