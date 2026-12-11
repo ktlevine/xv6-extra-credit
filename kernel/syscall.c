@@ -92,6 +92,7 @@ extern uint64 sys_fstat(void);
 extern uint64 sys_chdir(void);
 extern uint64 sys_dup(void);
 extern uint64 sys_getpid(void);
+extern uint64 sys_getmemsize(void); // added for getmemsize system call
 extern uint64 sys_sbrk(void);
 extern uint64 sys_pause(void);
 extern uint64 sys_uptime(void);
@@ -110,6 +111,7 @@ static uint64 (*syscalls[])(void) = {
   // clang-format off
   [SYS_fork]    = sys_fork,
   [SYS_exit]    = sys_exit,
+  [SYS_getmemsize] sys_getmemsize,
   [SYS_wait]    = sys_wait,
   [SYS_pipe]    = sys_pipe,
   [SYS_read]    = sys_read,
