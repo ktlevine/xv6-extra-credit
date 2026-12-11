@@ -148,6 +148,7 @@ UPROGS=\
 	$U/_wc\
 	$U/_zombie\
 	$U/_logstress\
+	$U/_filelimit\
 	$U/_forphan\
 	$U/_dorphan\
 	$U/_sync\

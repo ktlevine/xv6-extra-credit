@@ -545,6 +545,11 @@ writei(struct inode *ip, int user_src, uint64 src, uint off, uint n)
 {
   uint tot, m;
   struct buf *bp;
+  // Limit regular files to 4096 bytes
+  if (ip->type == T_FILE &&
+      (uint64)off + n > 4096) {
+      return -1;
+    }
 
   if (off > ip->size || off + n < off)
     return -1;
