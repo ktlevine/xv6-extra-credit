@@ -13,6 +13,7 @@ struct proc proc[NPROC];
 struct proc *initproc;
 
 int nextpid = 1;
+uint64 next_ready_order = 0;
 struct spinlock pid_lock;
 
 extern void forkret(void);
@@ -225,6 +226,7 @@ userinit(void)
 
   p->cwd = namei("/");
 
+  p->ready_order = next_ready_order++;
   p->state = RUNNABLE;
 
   release(&p->lock);
@@ -298,6 +300,7 @@ kfork(void)
   release(&wait_lock);
 
   acquire(&np->lock);
+  np->ready_order = next_ready_order++;
   np->state = RUNNABLE;
   release(&np->lock);
 
@@ -429,41 +432,47 @@ void
 scheduler(void)
 {
   struct proc *p;
+  struct proc *first;
   struct cpu *c = mycpu();
 
   c->proc = 0;
+
   for (;;) {
-    // The most recent process to run may have had interrupts
-    // turned off; enable them to avoid a deadlock if all
-    // processes are waiting. Then turn them back off
-    // to avoid a possible race between an interrupt
-    // and wfi.
     intr_on();
     intr_off();
 
-    int found = 0;
+    first = 0;
+
+    // Find the process that entered the ready queue first
     for (p = proc; p < &proc[NPROC]; p++) {
       acquire(&p->lock);
+
       if (p->state == RUNNABLE) {
-        // Switch to chosen process.  It is the process's job
-        // to release its lock and then reacquire it
-        // before jumping back to us.
-        p->state = RUNNING;
-        c->proc = p;
-        swtch(&c->context, &p->context);
-
-        // Don't re-enable interrupts on release.
-        mycpu()->intena = 0;
-
-        // Process is done running for now.
-        // It should have changed its p->state before coming back.
-        c->proc = 0;
-        found = 1;
+        if (first == 0 ||
+            p->ready_order < first->ready_order) {
+          first = p;
+        }
       }
+
       release(&p->lock);
     }
-    if (found == 0) {
-      // nothing to run; stop running on this core until an interrupt.
+
+    // Execute the selected process
+    if (first != 0) {
+      acquire(&first->lock);
+
+      if (first->state == RUNNABLE) {
+        first->state = RUNNING;
+        c->proc = first;
+
+        swtch(&c->context, &first->context);
+
+        c->intena = 0;
+        c->proc = 0;
+      }
+
+      release(&first->lock);
+    } else {
       asm volatile("wfi");
     }
   }
@@ -502,6 +511,7 @@ yield(void)
 {
   struct proc *p = myproc();
   acquire(&p->lock);
+  p->ready_order = next_ready_order++;
   p->state = RUNNABLE;
   sched();
   release(&p->lock);
@@ -611,6 +621,7 @@ kkill(int pid)
       p->killed = 1;
       if (p->state == SLEEPING) {
         // Wake process from sleep().
+        p->ready_order = next_ready_order++;
         p->state = RUNNABLE;
       }
       release(&p->lock);
